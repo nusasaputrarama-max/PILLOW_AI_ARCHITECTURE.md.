@@ -37,21 +37,24 @@ User ──► Interface (chat / task) ──► n8n (orchestration)
                      └─────────┬────────┴─────────┬────────┘
                                ▼                  ▼
                         LLM brain           Publish layer
-                  Muse Spark 1.3      (Telegram bot /
-                  via APInex (free)    web chat — later)
+                  Gemini 3.8 Flash     (Telegram bot /
+                  free tier (Google)   web chat — later)
 ```
 
 ## 4. Components
 
 ### 4.1 Brain — LLM
 
-- Model: `free/muse-spark-1.3` through the APInex gateway
-  (`https://api.apinex.bond/v1`, OpenAI-compatible `/chat/completions`).
-- Free tier: 20M tokens/day on free-category models (verified live
-  2026-11-07/08; a test call with 516 tokens cost 0).
+- Model: `gemini-3.8-flash` on the Google AI Studio **free tier**
+  (no card, no billing), called through the `custom.gemini` connector
+  helper (`~/workspace/custom-connectors/custom.gemini/bin/gemini.py`,
+  commands: `chat`, `list-models`, `tts`).
+- Connected and verified live 2026-12-19 (chat, model list, and TTS
+  all returned successfully). Latency can reach ~98s, so callers use
+  a generous timeout (>=180s).
 - The API key is **never** pasted in chat or committed to any repo. It
-  lives in the Secure Vault / n8n credential store and is passed only as
-  a Bearer header at call time.
+  lives in the Secure Vault and is swapped in only at call time; it
+  never appears in env, files, or logs.
 
 ### 4.2 Orchestration — n8n
 
@@ -81,7 +84,7 @@ User ──► Interface (chat / task) ──► n8n (orchestration)
 - Schedule: every 30 minutes.
 - Stage 1 (live): heartbeat — checks repo HEAD and n8n health, appends
   the state to `loop-log.md`.
-- Stage 2 (needs the API key): the loop sends the recent log to the LLM,
+- Stage 2 (live since 2026-12-19): the loop sends the recent log to Gemini,
   which writes ONE concrete improvement for Pillow's own workflow, and
   that improvement is appended to the log. The next loop runs read it.
 - The loop never spends money, never calls a paid model, and never
@@ -109,10 +112,10 @@ User ──► Interface (chat / task) ──► n8n (orchestration)
 
 ## 7. Roadmap
 
-- **v1 — Task agent + loop stage 1** (in progress): n8n running, loop
-  active, architecture written. Waiting on the APInex key to switch on
-  the LLM.
-- **v2 — Self-review + memory**: loop stage 2 live (LLM self-review),
+- **v1 — Task agent + loop stage 1** (done): n8n running, loop active,
+  architecture written, Gemini brain connected 2026-12-19.
+- **v2 — Self-review + memory** (in progress): loop stage 2 live
+  (Gemini self-review since 2026-12-19),
   task history becomes searchable memory, Pillow starts each task with
   relevant past lessons.
 - **v3 — Publish**: Telegram bot (BotFather token, polling/webhook) or a
@@ -120,10 +123,12 @@ User ──► Interface (chat / task) ──► n8n (orchestration)
   webhooks (tunnel or hosted n8n) — decision still open.
 - **v4 — Growth**: more tools, more workflows, community feedback loop.
 
-## 8. Status (2026-11-29, ~22:15 WIB)
+## 8. Status (2026-12-19)
 
-- n8n 2.49.8 installed and running (`localhost:5678`, HTTP 200).
-- Loop workflow imported and **active**, schedule every 30 min.
-- Loop script test-run OK (22:12 WIB); first scheduled run ~22:30 WIB.
-- Architecture: this document.
-- Blocked on: APInex API key (Rama has the secure entry card).
+- Brain: Gemini free tier connected via `custom.gemini`; key in the
+  Secure Vault. APInex/Puter routes are closed (both demanded payment).
+- Loop stage 2 live: `loop.sh` calls Gemini (`gemini-3.8-flash`,
+  timeout 240s) for self-review; on failure it logs and continues.
+- n8n 2.49.8 self-hosted; a 15-minute watchdog restores/restarts it
+  after VM replacements (restart loop, not yet stable).
+- Next: finish n8n owner setup, build/test Pillow v1 end to end.
